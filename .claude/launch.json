@@ -1,0 +1,12 @@
+{
+    "version": "0.0.1",
+    "configurations": [
+        {
+            "name": "aegis-web",
+            "runtimeExecutable": ".venv/Scripts/python.exe",
+            "runtimeArgs": ["web.py"],
+            "port": 8765,
+            "env": { "AEGIS_NO_BROWSER": "1" }
+        }
+    ]
+}

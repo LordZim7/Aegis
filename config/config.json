@@ -1,0 +1,81 @@
+{
+    "name": "Aegis",
+    "version": "1.0.0",
+    "owner": "Gavin",
+    "mission": "Create freedom through AI.",
+    "language": "English",
+    "access_mode": "full_access",
+    "provider": "ollama_qwen",
+    "models": {
+        "ollama_qwen": {
+            "default": "qwen2.5:7b",
+            "planner": "qwen2.5:7b",
+            "reflection": "qwen2.5:7b"
+        },
+        "ollama_gemma": {
+            "default": "gemma4:latest",
+            "planner": "gemma4:latest",
+            "reflection": "gemma4:latest"
+        },
+        "ollama_llama3": {
+            "default": "llama3.2:3b",
+            "planner": "llama3.2:3b",
+            "reflection": "llama3.2:3b"
+        },
+        "openai": {
+            "default": "gpt-5.5",
+            "planner": "gpt-5.5",
+            "reflection": "gpt-5.5"
+        }
+    },
+    "model_tiers": {
+        "openai": "strong",
+        "ollama_qwen": "weak",
+        "ollama_gemma": "weak",
+        "ollama_llama3": "weak"
+    },
+    "memory": {
+        "database_path": "data/aegis.db"
+    },
+    "embeddings": {
+        "enabled": true,
+        "model": "nomic-embed-text"
+    },
+    "thresholds": {
+        "proposal_accept": 70,
+        "candidate_entry_confidence": 60,
+        "promote_confidence": 90,
+        "promote_evidence": 2,
+        "evidence_increment": 10,
+        "merge_similarity": 0.67,
+        "candidate_idle_decay_days": 7,
+        "candidate_decay_amount": 5,
+        "candidate_archive_days": 30,
+        "belief_stale_days": 30,
+        "curiosity_min_evidence": 3,
+        "curiosity_max_questions": 3,
+        "curiosity_resolve_evidence": 3,
+        "negative_evidence_penalty": 30,
+        "positive_evidence_bump": 5,
+        "retract_confidence": 50,
+        "working_memory_load": 50
+    },
+    "matcher": {
+        "canonical_titles_path": "config/canonical_titles.json"
+    },
+    "identity": {
+        "traits_path": "config/identity_traits.json"
+    },
+    "rhythm": {
+        "enabled": true,
+        "tick_seconds": 30,
+        "idle_after": 120,
+        "sleep_after": 900
+    },
+    "workspace": {
+        "root": "D:\\Projects\\Aegis-1.0",
+        "granted_roots": [
+            "D:\\Projects\\Aegis-1.0"
+        ]
+    }
+}

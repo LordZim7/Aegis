@@ -1,0 +1,10 @@
+{
+    "Builder": ["build", "making", "create", "project", "diy"],
+    "AI Enthusiast": ["ai", "aegis", "automation", "machine learning"],
+    "Strategic Thinker": ["strategy", "planning", "long-term", "dynasty"],
+    "Gamer": ["gaming", "game", "games"],
+    "Lifelong Learner": ["learn", "learning", "study", "course"],
+    "Musician": ["guitar", "music", "instrument", "piano"],
+    "Family Person": ["children", "child", "family", "kids"],
+    "Entrepreneur": ["self employed", "business", "freedom", "income"]
+}

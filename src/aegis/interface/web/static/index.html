@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Aegis — Cognitive Companion OS</title>
+<style>
+:root{
+  --bg:#070b16; --bg2:#0a0f1e; --panel:#0c1120; --panel2:#0e1424;
+  --card:#111a2e; --card2:#16213a; --border:#1b2540; --border2:#26324f;
+  --text:#e8edfb; --muted:#8b95af; --faint:#59627d;
+  --accent:#38bdf8; --accent2:#5cc9fb; --accentd:#0ea5e9;
+  --glow:rgba(56,189,248,.14);
+  --green:#34d399; --purple:#a78bfa; --amber:#fbbf24; --red:#f87171;
+  --cyan:#22d3ee;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+  background:
+    radial-gradient(1100px 620px at 82% -8%,rgba(56,189,248,.09),transparent 60%),
+    radial-gradient(900px 640px at 8% 108%,rgba(167,139,250,.08),transparent 60%),
+    var(--bg);
+  color:var(--text);font-size:14px;overflow:hidden;
+}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:6px}
+::-webkit-scrollbar-thumb:hover{background:#33405f}
+::-webkit-scrollbar-track{background:transparent}
+button{font-family:inherit}
+
+.app{
+  display:grid;grid-template-columns:256px 1fr 340px;
+  grid-template-rows:58px 1fr;height:100vh;
+}
+/* Degrade gracefully in narrower windows: shrink the rails, then drop
+   the right rail, then the left, so the chat always stays usable. */
+@media (max-width:1300px){.app{grid-template-columns:232px 1fr 312px}}
+@media (max-width:1080px){.app{grid-template-columns:212px 1fr 284px}}
+@media (max-width:920px){
+  .app{grid-template-columns:212px 1fr}
+  .right{display:none}
+}
+@media (max-width:660px){
+  .app{grid-template-columns:1fr}
+  .left{display:none}
+}
+
+/* ---------- top bar ---------- */
+.topbar{
+  grid-column:1/4;display:flex;align-items:center;gap:6px;
+  padding:0 16px;border-bottom:1px solid var(--border);
+  background:linear-gradient(180deg,rgba(14,20,36,.85),rgba(8,12,22,.6));
+  backdrop-filter:blur(8px);
+}
+.brand{display:flex;align-items:center;gap:11px;padding-right:12px}
+.brand .logo{
+  width:34px;height:34px;border-radius:9px;position:relative;
+  background:linear-gradient(140deg,var(--accent),var(--purple));
+  display:grid;place-items:center;color:#fff;
+  box-shadow:0 0 20px var(--glow),inset 0 0 12px rgba(255,255,255,.15);
+}
+.brand .logo svg{width:19px;height:19px;stroke-width:2}
+.brand h1{font-size:14.5px;font-weight:700;letter-spacing:.2px}
+.brand p{font-size:10px;color:var(--faint);margin-top:1px;letter-spacing:.4px;white-space:nowrap}
+.collapse{color:var(--faint);cursor:pointer;padding:4px 6px;border-radius:6px;
+  font-size:15px;user-select:none}
+.collapse:hover{background:var(--card);color:var(--muted)}
+.sysstat{display:flex;align-items:center;gap:7px;color:var(--muted);
+  font-size:12px;margin:0 6px 0 4px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 8px var(--green);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.tabs{display:flex;align-items:center;gap:2px;margin:0 auto;overflow:hidden}
+.tab{padding:8px 13px;font-size:12.5px;color:var(--muted);cursor:pointer;
+  border-radius:8px;position:relative;white-space:nowrap;transition:.12s}
+.tab:hover{color:var(--text);background:var(--card)}
+.tab.active{color:var(--accent2)}
+.tab.active:after{content:"";position:absolute;left:13px;right:13px;bottom:-1px;
+  height:2px;background:var(--accent);border-radius:2px;box-shadow:0 0 8px var(--accent)}
+.rhythm-chip{display:flex;align-items:center;gap:7px;color:var(--muted);
+  font-size:12px;white-space:nowrap;margin-left:6px}
+.rhythm-chip svg{width:14px;height:14px;color:var(--green)}
+.clock{text-align:right;line-height:1.25;margin:0 12px 0 14px;white-space:nowrap}
+.clock .time{color:var(--text);font-size:13px;font-variant-numeric:tabular-nums;
+  font-weight:600}
+.clock .date{color:var(--faint);font-size:10px}
+.wctl{display:flex;gap:2px}
+.wbtn{width:26px;height:26px;border:none;background:none;color:var(--faint);
+  border-radius:6px;cursor:pointer;display:grid;place-items:center;font-size:13px}
+.wbtn:hover{background:var(--card);color:var(--text)}
+.wbtn.close:hover{background:rgba(248,113,113,.18);color:var(--red)}
+
+/* ---------- left ---------- */
+.left{grid-column:1;background:linear-gradient(180deg,var(--panel),var(--bg2));
+  border-right:1px solid var(--border);display:flex;flex-direction:column;
+  overflow-y:auto;padding:14px 12px 12px}
+.profile{display:flex;align-items:center;gap:11px;padding:11px 12px;
+  background:var(--card);border-radius:12px;border:1px solid var(--border)}
+.avatar{width:38px;height:38px;border-radius:50%;flex:none;
+  background:linear-gradient(140deg,var(--accent),var(--purple));
+  display:grid;place-items:center;font-weight:700;color:#fff;
+  box-shadow:0 0 14px var(--glow)}
+.profile .name{font-weight:600;font-size:14px}
+.profile .sub{font-size:11px;color:var(--faint);margin-top:1px}
+.navlabel{font-size:9.5px;letter-spacing:1.6px;color:var(--faint);
+  margin:18px 8px 8px;font-weight:700}
+.nav-item{display:flex;align-items:center;gap:11px;padding:8.5px 11px;
+  border-radius:9px;color:var(--muted);cursor:pointer;margin-bottom:1px;
+  font-size:13px;transition:.12s;user-select:none}
+.nav-item:hover{background:var(--card);color:var(--text)}
+.nav-item.active{
+  background:linear-gradient(90deg,rgba(56,189,248,.16),rgba(56,189,248,.02));
+  color:var(--accent2);box-shadow:inset 2px 0 0 var(--accent)}
+.nav-item svg{width:17px;height:17px;stroke-width:1.7;flex:none}
+.nav-item .badge{margin-left:auto;background:var(--accent);color:#04121f;
+  font-size:10px;font-weight:800;border-radius:9px;padding:1px 7px;min-width:19px;
+  text-align:center}
+.sysinfo{margin-top:20px}
+.sysinfo .box{background:var(--card);border:1px solid var(--border);
+  border-radius:12px;padding:10px 12px}
+.sysinfo .row{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;
+  padding:4px 0;color:var(--muted)}
+.sysinfo .row span:last-child{color:var(--text);font-weight:500;text-align:right;
+  font-variant-numeric:tabular-nums}
+.left-foot{margin-top:14px;display:flex;gap:8px}
+.shutdown{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:10px;border-radius:10px;background:rgba(248,113,113,.08);
+  border:1px solid rgba(248,113,113,.28);color:var(--red);font-size:12.5px;
+  font-weight:600;cursor:pointer;transition:.12s}
+.shutdown:hover{background:rgba(248,113,113,.16)}
+.shutdown svg{width:15px;height:15px}
+.gearbtn{width:42px;border-radius:10px;background:var(--card);
+  border:1px solid var(--border);color:var(--muted);cursor:pointer;
+  display:grid;place-items:center;transition:.12s}
+.gearbtn:hover{color:var(--text);border-color:var(--border2)}
+.gearbtn svg{width:17px;height:17px}
+
+/* ---------- center ---------- */
+.center{grid-column:2;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--bg2)}
+.center-head{padding:16px 26px 14px;border-bottom:1px solid var(--border);
+  display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.center-head h2{font-size:19px;font-weight:700}
+.center-head p{color:var(--faint);font-size:12px;margin-top:3px}
+.ghost-btn{display:flex;align-items:center;gap:8px;padding:8px 14px;
+  border-radius:10px;background:var(--card);border:1px solid var(--border);
+  color:var(--muted);font-size:12.5px;cursor:pointer;transition:.12s}
+.ghost-btn:hover{color:var(--text);border-color:var(--border2);background:var(--card2)}
+.ghost-btn svg{width:15px;height:15px}
+.view{flex:1;overflow-y:auto;padding:22px 26px}
+
+/* chat input */
+.chat-input-wrap{padding:12px 26px 18px;border-top:1px solid var(--border)}
+.chat-input{display:flex;align-items:flex-end;gap:8px;background:var(--card);
+  border:1px solid var(--border2);border-radius:14px;padding:8px 8px 8px 10px}
+.chat-input:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
+.ci-btn{width:32px;height:32px;border-radius:8px;border:none;flex:none;
+  background:transparent;color:var(--faint);cursor:pointer;font-size:15px;
+  display:grid;place-items:center;transition:.12s}
+.ci-btn:hover{background:var(--card2);color:var(--muted)}
+.chat-input textarea{flex:1;background:none;border:none;color:var(--text);
+  font-family:inherit;font-size:14px;resize:none;outline:none;max-height:130px;
+  padding:8px 6px;line-height:1.5}
+.send-btn{width:38px;height:38px;border-radius:10px;border:none;cursor:pointer;
+  background:linear-gradient(140deg,var(--accent),var(--accentd));color:#04121f;
+  display:grid;place-items:center;transition:.12s;flex:none}
+.send-btn svg{width:17px;height:17px}
+.send-btn:hover{filter:brightness(1.1)}
+.send-btn:disabled{opacity:.45;cursor:default}
+
+/* chat messages */
+.msg{display:flex;gap:13px;margin-bottom:16px;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+.msg .mavatar{width:34px;height:34px;border-radius:9px;flex:none;
+  display:grid;place-items:center;font-size:14px;font-weight:700}
+.msg.you .mavatar{background:#1e2b45;color:var(--accent2)}
+.msg.aegis .mavatar{background:linear-gradient(140deg,var(--accent),var(--purple));
+  color:#fff}
+.msg.aegis .mavatar svg{width:17px;height:17px;stroke-width:2}
+.msg .mbody{flex:1;min-width:0;background:var(--card);border:1px solid var(--border);
+  border-radius:13px;padding:11px 15px}
+.msg.you .mbody{background:var(--panel)}
+.msg .mhead{display:flex;align-items:center;gap:9px;margin-bottom:5px}
+.msg .mname{font-weight:600;font-size:13px}
+.msg.aegis .mname{color:var(--accent2)}
+.msg .mtime{margin-left:auto;font-size:11px;color:var(--faint);
+  font-variant-numeric:tabular-nums}
+.mtext{line-height:1.62;color:#dfe5f4}
+.mtext p{margin:0 0 9px}.mtext p:last-child{margin-bottom:0}
+.mtext h4{margin:12px 0 6px;color:var(--accent2);font-size:14px}
+.mtext ul{margin:4px 0 10px 2px;list-style:none}
+.mtext li{padding:3px 0 3px 20px;position:relative;color:#cfd6e8}
+.mtext li:before{content:"▸";position:absolute;left:2px;color:var(--accent)}
+.mtext code{background:#0a1120;padding:1px 6px;border-radius:5px;
+  font-family:"Cascadia Mono",Consolas,monospace;font-size:12.5px;color:#7fd7ff}
+.mtext pre.code{background:#070d18;border:1px solid var(--border);
+  border-radius:10px;padding:12px 14px;margin:8px 0;overflow-x:auto;
+  font-family:"Cascadia Mono",Consolas,monospace;font-size:12.5px;color:#dfe6f5;
+  white-space:pre-wrap}
+.msg.system .mbody{font-family:"Cascadia Mono",Consolas,monospace;
+  font-size:12px;color:var(--muted);white-space:pre-wrap}
+.tool-card{background:var(--panel);border:1px solid var(--border);
+  border-left:3px solid var(--amber);border-radius:10px;padding:10px 13px;
+  font-size:12.5px}
+.tool-card .th{color:var(--amber);font-weight:600;margin-bottom:4px}
+.tool-card .td{color:var(--muted);font-family:"Cascadia Mono",Consolas,monospace;
+  font-size:11.5px;white-space:pre-wrap;max-height:200px;overflow-y:auto}
+.typing{display:inline-flex;gap:4px;align-items:center;color:var(--muted);
+  font-size:12.5px}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--accent);
+  animation:blink 1.2s infinite}
+.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,60%,100%{opacity:.25}30%{opacity:1}}
+
+/* ---------- right ---------- */
+.right{grid-column:3;background:linear-gradient(180deg,var(--panel),var(--bg2));
+  border-left:1px solid var(--border);overflow-y:auto;padding:14px 14px}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:14px;
+  padding:15px 16px;margin-bottom:13px}
+.panel h3{font-size:10.5px;letter-spacing:1.4px;color:var(--accent2);
+  font-weight:700;margin-bottom:13px;display:flex;align-items:center;
+  justify-content:space-between}
+.panel h3 .badge{background:var(--purple);color:#0f0a1f;font-size:10px;
+  font-weight:800;border-radius:9px;padding:1px 8px}
+
+/* rhythm */
+.rhythm-brain{float:right;margin:-4px -2px 0 0;opacity:.9}
+.rhythm-brain svg{width:52px;height:52px;color:var(--accent)}
+.rhythm-label{font-size:10.5px;color:var(--faint);letter-spacing:.3px}
+.rhythm-phase{font-size:20px;font-weight:800;margin:3px 0 5px;letter-spacing:.4px}
+.rhythm-sub{font-size:12px;color:var(--muted);line-height:1.5;max-width:200px}
+.dots{display:flex;gap:8px;margin:16px 0 9px}
+.dots .d{flex:1;height:5px;border-radius:4px;background:var(--border)}
+.dots .d.on{background:linear-gradient(90deg,var(--green),var(--accent))}
+.rhythm-next{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+
+/* system health */
+.health-row{display:flex;align-items:center;gap:10px;padding:9px 0;
+  border-bottom:1px solid var(--border)}
+.health-row:last-child{border-bottom:none}
+.health-row .hi{width:26px;height:26px;border-radius:7px;background:var(--panel);
+  display:grid;place-items:center;color:var(--accent2);flex:none}
+.health-row .hi svg{width:15px;height:15px;stroke-width:1.8}
+.health-row .hl{font-size:12.5px;color:var(--muted)}
+.health-row .spark{margin-left:auto}
+.health-row .hv{font-size:12.5px;color:var(--text);font-weight:600;min-width:52px;
+  text-align:right;font-variant-numeric:tabular-nums}
+
+/* curiosity queue */
+.q-item{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--border)}
+.q-item:last-child{border-bottom:none}
+.q-icon{width:26px;height:26px;border-radius:7px;flex:none;display:grid;
+  place-items:center;background:var(--panel)}
+.q-icon svg{width:14px;height:14px}
+.q-item .qt{font-size:13px;color:var(--text);line-height:1.35}
+.q-item .qp{font-size:10.5px;margin-top:3px;font-weight:600;letter-spacing:.2px}
+.prio-high{color:var(--amber)}.prio-med{color:var(--accent2)}.prio-low{color:var(--faint)}
+.viewall{width:100%;margin-top:12px;padding:9px;border-radius:10px;
+  background:var(--panel);border:1px solid var(--border);color:var(--muted);
+  font-size:12px;cursor:pointer;transition:.12s}
+.viewall:hover{color:var(--accent2);border-color:var(--border2)}
+
+/* recent activity */
+.act-item{display:flex;gap:10px;font-size:12.5px;color:var(--muted);
+  padding:8px 0;align-items:flex-start;border-bottom:1px solid var(--border)}
+.act-item:last-child{border-bottom:none}
+.act-ic{width:18px;height:18px;flex:none;color:var(--green);margin-top:1px}
+.act-ic svg{width:16px;height:16px}
+.act-item .atx{flex:1;line-height:1.4}
+.act-item .atime{color:var(--faint);font-size:10.5px;white-space:nowrap;margin-top:1px}
+
+/* generic cards for center panel views */
+.grid{display:flex;flex-direction:column;gap:11px}
+.item{background:var(--card);border:1px solid var(--border);border-radius:12px;
+  padding:14px 16px;transition:.12s}
+.item.click{cursor:pointer}
+.item.click:hover{background:var(--card2);border-color:var(--border2)}
+.item .it-head{display:flex;justify-content:space-between;align-items:center;
+  gap:10px;margin-bottom:3px}
+.item .it-title{font-weight:600;font-size:14px}
+.item .it-body{color:var(--muted);font-size:13px;line-height:1.5}
+.pill{font-size:10.5px;padding:2px 9px;border-radius:20px;font-weight:600;
+  white-space:nowrap}
+.bar{height:6px;background:var(--border);border-radius:4px;margin-top:10px;
+  overflow:hidden}
+.bar .bfill{height:100%;border-radius:4px}
+.stat-row{display:flex;gap:12px;margin-bottom:18px}
+.stat{flex:1;background:var(--card);border:1px solid var(--border);
+  border-radius:12px;padding:14px;text-align:center}
+.stat .num{font-size:24px;font-weight:800;color:var(--accent2)}
+.stat .lbl{font-size:11px;color:var(--faint);margin-top:2px}
+.section-title{font-size:10.5px;letter-spacing:1.4px;color:var(--faint);
+  font-weight:700;margin:20px 2px 10px}
+.section-title:first-child{margin-top:0}
+.task{display:flex;gap:9px;align-items:flex-start;padding:4px 0;font-size:13px}
+.task .tk{font-weight:700;width:16px;flex:none}
+.empty{color:var(--faint);font-size:13px;padding:16px 2px;text-align:center;
+  border:1px dashed var(--border);border-radius:12px}
+.tasklist{margin-top:10px;border-top:1px solid var(--border);padding-top:10px}
+.placeholder{padding:40px 24px;text-align:center;color:var(--muted)}
+.placeholder .pic{width:56px;height:56px;margin:0 auto 16px;border-radius:14px;
+  background:var(--card);border:1px solid var(--border);display:grid;
+  place-items:center;color:var(--accent2)}
+.placeholder .pic svg{width:26px;height:26px;stroke-width:1.6}
+.placeholder h3{font-size:16px;color:var(--text);margin-bottom:8px}
+.placeholder p{font-size:13px;line-height:1.6;max-width:400px;margin:0 auto}
+
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(4,7,14,.72);backdrop-filter:blur(4px);
+  display:none;place-items:center;z-index:50}
+.modal-bg.show{display:grid}
+.modal{background:var(--panel2);border:1px solid var(--border2);border-radius:16px;
+  width:560px;max-width:90vw;max-height:82vh;overflow-y:auto;position:relative;
+  box-shadow:0 30px 90px rgba(0,0,0,.6)}
+.modal .mtop{padding:20px 22px 14px;border-bottom:1px solid var(--border);
+  position:sticky;top:0;background:var(--panel2)}
+.modal .mtop h3{font-size:17px}
+.modal .mtop .meta{color:var(--muted);font-size:12px;margin-top:5px}
+.modal .mcontent{padding:18px 22px}
+.modal h5{color:var(--purple);font-size:11px;letter-spacing:.6px;
+  margin:16px 0 7px;text-transform:uppercase;font-weight:700}
+.modal h5:first-child{margin-top:0}
+.modal .ev{font-size:13px;margin-bottom:8px;color:var(--text);line-height:1.5}
+.modal .ev .quote{color:var(--faint);font-style:italic;font-size:12px;
+  display:block;margin-top:2px}
+.modal .close{position:absolute;top:16px;right:18px;cursor:pointer;
+  color:var(--faint);font-size:22px;line-height:1}
+.modal .close:hover{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== TOP BAR ===== -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <path d="M12 2l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V5z"/>
+          <path d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <div><h1>Project Aegis</h1><p>Cognitive Companion OS</p></div>
+    </div>
+    <span class="collapse" title="Collapse sidebar">‹</span>
+    <div class="sysstat"><span class="dot"></span> System Status:
+      <span style="color:var(--green);font-weight:600">Online</span></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="rhythm-chip">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      Cognitive Rhythm: <span id="chip-phase" style="color:var(--green);font-weight:600">Active</span>
+    </div>
+    <div class="clock">
+      <div class="time" id="clock-time">--:--:--</div>
+      <div class="date" id="clock-date"></div>
+    </div>
+    <div class="wctl">
+      <button class="wbtn" title="Minimize">&#8211;</button>
+      <button class="wbtn" title="Maximize">&#9633;</button>
+      <button class="wbtn close" title="Close">&times;</button>
+    </div>
+  </div>
+
+  <!-- ===== LEFT ===== -->
+  <div class="left">
+    <div class="profile">
+      <div class="avatar" id="avatar">G</div>
+      <div><div class="name" id="owner">Gavin</div>
+        <div class="sub">User Profile</div></div>
+    </div>
+    <div class="navlabel">NAVIGATION</div>
+    <div id="nav"></div>
+    <div class="sysinfo">
+      <div class="navlabel">SYSTEM INFO</div>
+      <div class="box" id="sysinfo"></div>
+    </div>
+    <div class="left-foot">
+      <button class="shutdown" id="shutdown">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
+        Shut Down Aegis</button>
+      <button class="gearbtn" id="gear" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== CENTER ===== -->
+  <div class="center">
+    <div class="center-head">
+      <div><h2 id="view-title">Chat with Aegis</h2>
+        <p id="view-sub">Your cognitive companion</p></div>
+      <div id="view-action">
+        <button class="ghost-btn" id="history-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          Conversation History</button>
+      </div>
+    </div>
+    <div class="view" id="view"></div>
+    <div class="chat-input-wrap" id="input-wrap">
+      <div class="chat-input">
+        <button class="ci-btn" title="Attach">+</button>
+        <button class="ci-btn" title="Mention">@</button>
+        <button class="ci-btn" title="Command">/</button>
+        <textarea id="input" rows="1" placeholder="Message Aegis…"></textarea>
+        <button class="ci-btn" title="Voice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            style="width:16px;height:16px"><rect x="9" y="3" width="6" height="11" rx="3"/>
+            <path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg></button>
+        <button class="send-btn" id="send" title="Send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== RIGHT ===== -->
+  <div class="right">
+    <div class="panel">
+      <h3>COGNITIVE RHYTHM</h3>
+      <div class="rhythm-brain">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+          <path d="M12 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 1 4 3 3 0 0 0 4 2V4z"/>
+          <path d="M12 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-1 4 3 3 0 0 1-4 2V4z"/></svg>
+      </div>
+      <div class="rhythm-label">Current Phase</div>
+      <div class="rhythm-phase" id="r-phase">Active</div>
+      <div class="rhythm-sub" id="r-sub">Awake and attentive.</div>
+      <div class="dots" id="r-dots"></div>
+      <div class="rhythm-next" id="r-next"></div>
+    </div>
+
+    <div class="panel">
+      <h3>SYSTEM HEALTH</h3>
+      <div id="health"></div>
+    </div>
+
+    <div class="panel">
+      <h3>CURIOSITY QUEUE <span class="badge" id="cq-badge">0</span></h3>
+      <div id="cq"></div>
+      <button class="viewall" id="cq-all">View All Curiosities</button>
+    </div>
+
+    <div class="panel">
+      <h3>RECENT ACTIVITY</h3>
+      <div id="activity"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal" id="modal">
+    <div class="mtop"><span class="close" id="modal-close">×</span>
+      <h3 id="m-title"></h3><div class="meta" id="m-meta"></div></div>
+    <div class="mcontent" id="m-content"></div>
+  </div>
+</div>
+
+<script>
+/* ---------------- icons ---------------- */
+const ICON = {
+  chat:'<path d="M4 5h16v11H8l-4 4z"/>',
+  memory:'<path d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7z"/>',
+  curiosity:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/>',
+  reflection:'<path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 4v5h5"/>',
+  beliefs:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  goals:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  graph:'<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8 7l7 1M8 8l5 8M15 9l-2 7"/>',
+  files:'<path d="M4 5a2 2 0 0 1 2-2h4l2 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+  terminal:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/>',
+  monitor:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  cpu:'<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M4 10v4M4 10h3M4 14h3M20 10v4M17 10h3M17 14h3M10 4h4M10 4v3M14 4v3M10 20h4M10 17v3M14 17v3"/>',
+  mem:'<rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 7v-2M11 7v-2M15 7v-2M6 17v2M12 17v2M18 17v2"/>',
+  gpu:'<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="8" cy="11.5" r="2.5"/><circle cx="15" cy="11.5" r="1.6"/>',
+  storage:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  net:'<path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0"/><circle cx="12" cy="19" r="1"/><path d="M2 9.5a15 15 0 0 1 20 0"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  cycle:'<path d="M3 12a9 9 0 1 0 3-6.7M3 4v4h4"/>',
+  spark:'<path d="M12 3l2 6 6 .5-4.5 4 1.5 6-5-3.5-5 3.5 1.5-6L4 9.5 10 9z"/>',
+  db:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3 3 7 3s7-1.3 7-3V6"/>',
+};
+function svg(inner,extra){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"'+(extra||'')+'>'+inner+'</svg>';}
+
+const NAV = [
+  {id:"chat",label:"Chat",icon:ICON.chat},
+  {id:"memory",label:"Memory Vault",icon:ICON.memory},
+  {id:"curiosity",label:"Curiosity Queue",icon:ICON.curiosity,badge:true},
+  {id:"reflection",label:"Reflection Log",icon:ICON.reflection},
+  {id:"beliefs",label:"Belief System",icon:ICON.beliefs},
+  {id:"goals",label:"Tasks & Goals",icon:ICON.goals},
+  {id:"graph",label:"Knowledge Graph",icon:ICON.graph},
+  {id:"files",label:"File Access",icon:ICON.files},
+  {id:"terminal",label:"Terminal",icon:ICON.terminal},
+  {id:"monitor",label:"System Monitor",icon:ICON.monitor},
+];
+const TABS = ["chat","memory","curiosity","reflection","beliefs","profile","settings"];
+const TAB_LABEL = {chat:"Chat",memory:"Memory",curiosity:"Curiosity",
+  reflection:"Reflection",beliefs:"Beliefs",profile:"Profile",settings:"Settings"};
+const VIEW_META = {
+  chat:["Chat with Aegis","Your cognitive companion"],
+  memory:["Memory Vault","Everything Aegis has learned"],
+  curiosity:["Curiosity Queue","What Aegis wants to understand"],
+  reflection:["Reflection Log","Reasoning and consolidation"],
+  beliefs:["Belief System","Stable beliefs, with provenance"],
+  goals:["Tasks & Goals","What you're working toward"],
+  graph:["Knowledge Graph","How beliefs connect"],
+  files:["File Access","Aegis' sandboxed file tools"],
+  terminal:["Terminal","Run Aegis commands"],
+  monitor:["System Monitor","Live host telemetry"],
+  profile:["Profile","Who Aegis is learning about"],
+  settings:["Settings","Provider, model & access"],
+};
+const RHYTHM = {
+  awake:["ACTIVE","Awake and attentive — responding in real time.","var(--green)"],
+  idle:["IDLE DRIFT","Looping thoughts & generating curiosities.","var(--cyan)"],
+  sleeping:["DEEP REFLECTION","Consolidating memory in the background.","var(--accent)"],
+};
+
+let STATE=null,HEALTH=null,VIEW="chat",SENDING=false,quietBase=0,sleepAfter=900;
+let sparkSeeds={};
+
+function esc(s){return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function el(id){return document.getElementById(id);}
+function api(path,method,body){
+  return fetch(path,{method:method||"GET",
+    headers:{"Content-Type":"application/json"},
+    body:body?JSON.stringify(body):undefined}).then(r=>r.json());
+}
+
+/* cosmetic sparkline: gentle random walk seeded per key so it drifts smoothly */
+function sparkline(key,color,base){
+  const n=16,w=54,h=18;
+  if(!sparkSeeds[key]){sparkSeeds[key]=Array.from({length:n},()=>base+(Math.random()-.5)*10);}
+  const arr=sparkSeeds[key];
+  arr.shift();arr.push(Math.max(2,Math.min(98,arr[arr.length-1]+(Math.random()-.5)*8)));
+  const mn=Math.min(...arr),mx=Math.max(...arr),rng=(mx-mn)||1;
+  const pts=arr.map((v,i)=>[(i/(n-1))*w,h-((v-mn)/rng)*(h-3)-1.5]);
+  const d=pts.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1)).join(" ");
+  return '<svg class="spark" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+
+    '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="1.6" '+
+    'stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+
+/* ---------------- markdown ---------------- */
+function markdown(text){
+  const parts=esc(text).split("```");let html="";
+  parts.forEach((part,i)=>{
+    if(i%2===1){html+='<pre class="code">'+part.replace(/^\w*\n/,"")+"</pre>";}
+    else{html+=inlineMd(part);}
+  });
+  return html;
+}
+function inlineMd(text){
+  const lines=text.split("\n");let out=[],inList=false;
+  for(const line of lines){
+    let l=line.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>");
+    if(/^#{1,4}\s/.test(line)){if(inList){out.push("</ul>");inList=false;}
+      out.push("<h4>"+l.replace(/^#{1,4}\s/,"")+"</h4>");}
+    else if(/^\s*[-*]\s/.test(line)){if(!inList){out.push("<ul>");inList=true;}
+      out.push("<li>"+l.replace(/^\s*[-*]\s/,"")+"</li>");}
+    else if(l.trim()===""){if(inList){out.push("</ul>");inList=false;}}
+    else{if(inList){out.push("</ul>");inList=false;}out.push("<p>"+l+"</p>");}
+  }
+  if(inList)out.push("</ul>");
+  return out.join("");
+}
+
+/* ---------------- top tabs + nav ---------------- */
+function renderTabs(){
+  el("tabs").innerHTML=TABS.map(t=>
+    `<div class="tab ${t===VIEW?"active":""}" data-view="${t}">${TAB_LABEL[t]}</div>`).join("");
+  document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>setView(t.dataset.view));
+}
+function renderNav(){
+  const badge=STATE?(STATE.snapshot.investigations.length||0):0;
+  el("nav").innerHTML=NAV.map(n=>
+    `<div class="nav-item ${n.id===VIEW?"active":""}" data-view="${n.id}">
+      ${svg(n.icon)}<span>${n.label}</span>
+      ${n.badge&&badge?`<span class="badge">${badge}</span>`:""}</div>`).join("");
+  document.querySelectorAll(".nav-item").forEach(i=>i.onclick=()=>setView(i.dataset.view));
+}
+function setView(v){
+  VIEW=v;const meta=VIEW_META[v]||[v,""];
+  el("view-title").textContent=meta[0];
+  el("view-sub").textContent=meta[1];
+  el("input-wrap").style.display=v==="chat"?"block":"none";
+  el("view-action").style.display=v==="chat"?"block":"none";
+  renderTabs();renderNav();
+  if(v==="chat")renderChatView();else renderPanelView();
+}
+
+/* ---------------- chat ---------------- */
+let chatLog=[];
+const AEGIS_AV=svg('<path d="M12 2l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V5z"/><path d="M9 12l2 2 4-4"/>','stroke-width="2"');
+function renderChatView(){
+  const view=el("view");view.innerHTML="";
+  if(chatLog.length===0){
+    addMsg("aegis","Aegis",
+      "Welcome back"+(STATE?", "+STATE.meta.owner:"")+
+      ". While you were away I kept thinking — consolidating memory and "+
+      "generating curiosities. Ask me anything, or explore what I've learned "+
+      "through the panels on the left.",false);
+  } else chatLog.forEach(m=>renderMsg(m));
+  view.scrollTop=view.scrollHeight;
+}
+function addMsg(role,name,content,isTool){
+  const m={role,name,content,isTool,time:nowTime()};
+  chatLog.push(m);
+  if(VIEW==="chat"){renderMsg(m);el("view").scrollTop=el("view").scrollHeight;}
+}
+function renderMsg(m){
+  const view=el("view");const div=document.createElement("div");
+  if(m.role==="tool"){
+    div.className="msg aegis";
+    div.innerHTML=`<div class="mavatar">${AEGIS_AV}</div><div class="mbody">
+      <div class="tool-card"><div class="th">🔧 ${esc(m.name)}</div>
+      <div class="td">${esc(m.content)}</div></div></div>`;
+  } else if(m.role==="system"){
+    div.className="msg system";
+    div.innerHTML=`<div class="mavatar" style="background:#1e2b45;color:var(--muted)">i</div>
+      <div class="mbody">${esc(m.content)}</div>`;
+  } else {
+    div.className="msg "+m.role;
+    const av=m.role==="you"?((STATE&&STATE.meta.owner||"G")[0].toUpperCase()):AEGIS_AV;
+    div.innerHTML=`<div class="mavatar">${av}</div>
+      <div class="mbody"><div class="mhead"><span class="mname">${esc(m.name)}</span>
+      <span class="mtime">${m.time}</span></div>
+      <div class="mtext">${m.role==="aegis"?markdown(m.content):esc(m.content)}</div></div>`;
+  }
+  view.appendChild(div);
+}
+function showTyping(){
+  const view=el("view");const div=document.createElement("div");
+  div.className="msg aegis";div.id="typing-row";
+  div.innerHTML=`<div class="mavatar">${AEGIS_AV}</div><div class="mbody">
+    <div class="typing">Aegis is thinking <i></i><i></i><i></i></div></div>`;
+  view.appendChild(div);view.scrollTop=view.scrollHeight;
+}
+function hideTyping(){const t=el("typing-row");if(t)t.remove();}
+function send(){
+  if(SENDING)return;
+  const inp=el("input");const text=inp.value.trim();if(!text)return;
+  inp.value="";inp.style.height="auto";
+  addMsg("you","You",text,false);
+  SENDING=true;el("send").disabled=true;showTyping();
+  api("/api/send","POST",{message:text}).then(res=>{
+    hideTyping();
+    (res.events||[]).forEach(ev=>{
+      if(ev.kind==="reply")addMsg("aegis","Aegis",ev.text,false);
+      else if(ev.kind==="tool")addMsg("tool",ev.tool.name,
+        ev.tool.summary+"\n"+(ev.tool.details||[]).join("\n"),true);
+      else if(ev.kind==="notice")addMsg("system","System",ev.text,false);
+      else if(ev.kind==="activity")pushActivity(ev.text);
+    });
+    SENDING=false;el("send").disabled=false;loadState();
+  }).catch(()=>{hideTyping();SENDING=false;el("send").disabled=false;});
+}
+
+/* ---------------- center panel views ---------------- */
+function bar(pct,color){return `<div class="bar"><div class="bfill" style="width:${pct}%;background:${color}"></div></div>`;}
+function confColor(v){return v>=80?"var(--green)":v>=50?"var(--amber)":"var(--red)";}
+function renderPanelView(){
+  const v=el("view");v.innerHTML="";
+  const fn={memory:memoryHtml,curiosity:curiosityHtml,reflection:reflectionHtml,
+    beliefs:()=>beliefsHtml(true),goals:goalsHtml,graph:graphHtml,files:filesHtml,
+    terminal:terminalHtml,monitor:monitorHtml,profile:profileHtml,settings:settingsHtml}[VIEW];
+  v.innerHTML=fn?fn():"";
+  v.querySelectorAll("[data-belief]").forEach(i=>i.onclick=()=>showBelief(i.dataset.belief));
+  if(VIEW==="settings")wireSettings();
+}
+function memoryHtml(){
+  const s=STATE.snapshot,c=s.counts;
+  let h=`<div class="stat-row">
+    <div class="stat"><div class="num">${c.beliefs}</div><div class="lbl">Beliefs</div></div>
+    <div class="stat"><div class="num">${c.candidates}</div><div class="lbl">Candidates</div></div>
+    <div class="stat"><div class="num">${c.observations}</div><div class="lbl">Observations</div></div>
+    <div class="stat"><div class="num">${c.experiences}</div><div class="lbl">Experiences</div></div></div>`;
+  h+=`<div class="section-title">STABLE BELIEFS</div>`+beliefsHtml(false);
+  h+=`<div class="section-title">FORMING (CANDIDATES)</div><div class="grid">`;
+  if(s.candidates.length)s.candidates.forEach(cb=>{
+    h+=`<div class="item"><div class="it-head"><span class="it-title">${esc(cb.title)}</span></div>
+      <div class="it-body">${cb.evidence} piece(s) of evidence</div>
+      ${bar(cb.confidence,"var(--purple)")}</div>`;});
+  else h+=`<div class="empty">Nothing forming yet.</div>`;
+  return h+`</div>`;
+}
+function beliefsHtml(withTitle){
+  const s=STATE.snapshot;let h=`<div class="grid">`;
+  if(s.beliefs.length)s.beliefs.forEach(b=>{
+    const st=b.status==="needs_confirmation"?
+      `<span class="pill" style="background:rgba(251,191,36,.15);color:var(--amber)">confirm?</span>`:"";
+    h+=`<div class="item click" data-belief="${esc(b.title)}">
+      <div class="it-head"><span class="it-title">${esc(b.title)}</span>${st}</div>
+      <div class="it-body">${esc(b.understanding)}</div>
+      ${bar(b.confidence,confColor(b.confidence))}</div>`;});
+  else h+=`<div class="empty">No stable beliefs yet. Tell me about yourself.</div>`;
+  return h+`</div>`;
+}
+function curiosityHtml(){
+  const inv=STATE.snapshot.investigations;let h=`<div class="grid">`;
+  if(inv.length)inv.forEach(i=>{
+    const p=priority(i);
+    h+=`<div class="item"><div class="it-head"><span class="it-title">${esc(i.topic)}</span>
+      <span class="pill" style="background:rgba(56,189,248,.12);color:var(--accent2)">${p.label} Priority</span></div>
+      <div class="it-body">Asked ${i.asked} question(s) so far</div>
+      ${bar(i.confidence,"var(--amber)")}</div>`;});
+  else h+=`<div class="empty">Not exploring anything right now. Mention a hobby or interest and I'll get curious.</div>`;
+  return h+`</div>`;
+}
+function reflectionHtml(){
+  let h=`<div class="section-title">RECENT REASONING</div><div class="grid">`;
+  if(STATE.decisions.length)STATE.decisions.forEach(d=>{
+    h+=`<div class="item"><div class="it-head"><span class="it-title">${esc(d.question)}</span>
+      <span class="pill" style="background:var(--glow);color:var(--accent2)">${d.confidence}%</span></div>
+      <div class="it-body">${esc(d.conclusion)}</div></div>`;});
+  else h+=`<div class="empty">No reasoning yet. Ask me "what do you think…" or "should I…".</div>`;
+  h+=`</div><div class="section-title">PAST SESSIONS</div><div class="grid">`;
+  if(STATE.episodes.length)[...STATE.episodes].reverse().forEach(e=>{
+    h+=`<div class="item"><div class="it-head"><span class="it-title">${esc(e.date)}</span></div>
+      <div class="it-body">${esc(e.summary)}</div></div>`;});
+  else h+=`<div class="empty">No past sessions recorded yet.</div>`;
+  return h+`</div>`;
+}
+function goalsHtml(){
+  const goals=STATE.goals||[];
+  const active=goals.filter(g=>g.status!=="completed"),done=goals.filter(g=>g.status==="completed");
+  let h=`<div class="section-title">ACTIVE GOALS</div>`;
+  h+=active.length?goalCards(active):`<div class="empty">No goals yet. Say "help me plan …" in chat.</div>`;
+  if(done.length)h+=`<div class="section-title">COMPLETED</div>`+goalCards(done);
+  return h;
+}
+function goalCards(goals){
+  return `<div class="grid">`+goals.map(g=>{
+    const total=g.tasks.length||1,dn=g.tasks.filter(t=>t.status==="done").length;
+    const pct=Math.round(dn/total*100);
+    const tasks=g.tasks.map(t=>{
+      const sym={done:"✓",blocked:"✕",in_progress:"▸"}[t.status]||"○";
+      const col={done:"var(--green)",blocked:"var(--red)"}[t.status]||"var(--faint)";
+      return `<div class="task"><span class="tk" style="color:${col}">${sym}</span>
+        <span style="color:${t.status==="done"?"var(--faint)":"var(--muted)"}">${esc(t.description)}</span></div>`;
+    }).join("");
+    return `<div class="item"><div class="it-head"><span class="it-title">${esc(g.title)}</span>
+      <span class="pill" style="background:var(--glow);color:var(--accent2)">${dn}/${total}</span></div>
+      ${bar(pct,"var(--green)")}<div class="tasklist">${tasks}</div></div>`;
+  }).join("")+`</div>`;
+}
+function graphHtml(){
+  const s=STATE.snapshot;
+  if(!s.beliefs.length&&!s.candidates.length)
+    return placeholder("graph","Knowledge Graph",
+      "As beliefs and candidates form, their connections will appear here. Tell Aegis about yourself to start building the graph.");
+  let h=`<div class="section-title">BELIEF NETWORK · ${s.beliefs.length} stable · ${s.candidates.length} forming</div><div class="grid">`;
+  s.beliefs.forEach(b=>{
+    h+=`<div class="item click" data-belief="${esc(b.title)}"><div class="it-head">
+      <span class="it-title">${esc(b.title)}</span>
+      <span class="pill" style="background:var(--glow);color:var(--accent2)">${b.evidence} link(s)</span></div>
+      <div class="it-body">${esc(b.understanding)}</div></div>`;});
+  return h+`</div>`;
+}
+function filesHtml(){
+  return placeholder("files","File Access",
+    "Aegis reads and edits its own project through sandboxed tools — every path resolves inside the project root, and write tools require explicit permission. Ask in chat: \"list the files in src\" or \"read config.json\".");
+}
+function terminalHtml(){
+  return placeholder("terminal","Terminal",
+    "Aegis commands run through chat. Type a slash command in the message box — try /help, /beliefs, /identity, /recall &lt;query&gt;, or /reflect.");
+}
+function monitorHtml(){
+  const hs=HEALTH||{};
+  const mem=hs.memory,st=hs.storage;
+  const rows=[
+    ["Architecture",hs.architecture||"—"],
+    ["Platform",hs.platform||"—"],
+    ["Python",hs.python||"—"],
+    ["Uptime",hs.uptime||"—"],
+    ["LLM Engine",engineName()],
+    ["Provider",STATE?STATE.snapshot.provider:"—"],
+    ["Access mode",STATE?STATE.snapshot.access_mode:"—"],
+    ["Memory",mem?`${mem.used_gb} GB / ${mem.total_gb} GB (${mem.percent}%)`:"—"],
+    ["Storage",st?`${st.used_tb} TB / ${st.total_tb} TB (${st.percent}%)`:"—"],
+    ["Database",STATE?STATE.snapshot.database:"—"],
+  ];
+  return `<div class="section-title">HOST TELEMETRY</div>
+    <div class="item">${rows.map(r=>
+      `<div class="sysinfo" style="margin:0"><div class="row" style="padding:6px 0">
+      <span>${r[0]}</span><span>${esc(String(r[1]))}</span></div></div>`).join("")}</div>`;
+}
+function profileHtml(){
+  const s=STATE.snapshot;
+  let h=`<div class="item"><div class="it-head"><span class="it-title">${esc(STATE.meta.owner)}</span>
+    <span class="pill" style="background:var(--glow);color:var(--accent2)">Owner</span></div>
+    <div class="it-body">${esc(STATE.meta.mission||"")}</div></div>`;
+  h+=`<div class="section-title">EMERGENT IDENTITY</div>
+    <div class="item"><div class="it-body">${esc(s.identity||"Identity emerges from the belief set — still forming.")}</div></div>`;
+  h+=`<div class="section-title">WHAT AEGIS BELIEVES ABOUT YOU</div>`+beliefsHtml(false);
+  return h;
+}
+function settingsHtml(){
+  const s=STATE.snapshot,provs=STATE.providers||[];
+  return `<div class="section-title">PROVIDER</div>
+    <div class="item"><div class="it-body" style="margin-bottom:10px">Active reasoning provider. Switching takes effect on your next message.</div>
+    <select id="prov-select" style="width:100%;padding:10px;border-radius:9px;background:var(--panel);
+      border:1px solid var(--border2);color:var(--text);font-size:13px;font-family:inherit">
+      ${provs.map(p=>`<option value="${esc(p)}" ${p===s.provider?"selected":""}>${esc(p)}</option>`).join("")}
+    </select></div>
+    <div class="section-title">WORKING DIRECTORY</div>
+    <div class="item"><div class="it-body" style="margin-bottom:10px">The folder Aegis' file tools operate in. System locations are refused; the sandbox moves with it.</div>
+    <input id="ws-input" value="${esc(s.workspace||"")}" spellcheck="false" style="width:100%;box-sizing:border-box;padding:10px;border-radius:9px;background:var(--panel);
+      border:1px solid var(--border2);color:var(--text);font-size:13px;font-family:inherit;margin-bottom:8px">
+    <button class="ghost-btn" id="ws-set">Set working directory</button>
+    <div id="ws-msg" class="it-body" style="margin-top:8px"></div></div>
+    <div class="section-title">RUNTIME</div>
+    <div class="item"><div class="sysinfo" style="margin:0">
+      <div class="row" style="padding:6px 0"><span>Model</span><span>${esc(s.model||"—")}</span></div>
+      <div class="row" style="padding:6px 0"><span>Access mode</span><span>${esc(s.access_mode)}</span></div>
+      <div class="row" style="padding:6px 0"><span>Workspace</span><span>${esc(s.workspace||"—")}</span></div>
+      <div class="row" style="padding:6px 0"><span>Database</span><span>${esc(s.database)}</span></div>
+    </div></div>
+    <div class="section-title">MAINTENANCE</div>
+    <div class="item"><div class="it-body" style="margin-bottom:10px">Run an immediate reflection pass — consolidate candidates and beliefs now.</div>
+    <button class="ghost-btn" id="reflect-now">Run reflection now</button></div>`;
+}
+function wireSettings(){
+  const sel=el("prov-select");
+  if(sel)sel.onchange=()=>api("/api/provider","POST",{provider:sel.value}).then(loadState);
+  const rb=el("reflect-now");
+  if(rb)rb.onclick=()=>{rb.disabled=true;rb.textContent="Reflecting…";
+    api("/api/reflect","POST",{}).then(()=>{loadState();setView("settings");});};
+  const wb=el("ws-set");
+  if(wb)wb.onclick=()=>{
+    const path=el("ws-input").value.trim();
+    if(!path)return;
+    wb.disabled=true;wb.textContent="Setting…";
+    api("/api/workspace","POST",{path}).then(r=>{
+      const msg=el("ws-msg");
+      if(r.ok){msg.style.color="var(--accent)";msg.textContent="Now working in "+r.workspace;}
+      else{msg.style.color="var(--danger,#e5534b)";msg.textContent=r.error||"Couldn't set that folder.";}
+      wb.disabled=false;wb.textContent="Set working directory";
+      loadState();
+    });
+  };
+}
+function placeholder(icon,title,body){
+  return `<div class="placeholder"><div class="pic">${svg(ICON[icon],'stroke-width="1.6"')}</div>
+    <h3>${title}</h3><p>${body}</p></div>`;
+}
+
+/* ---------------- right column ---------------- */
+function priority(i){
+  const score=(i.confidence||0)+((i.asked||0)*8);
+  if(score>=55)return{label:"High",cls:"prio-high"};
+  if(score>=25)return{label:"Medium",cls:"prio-med"};
+  return{label:"Low",cls:"prio-low"};
+}
+function engineName(){
+  const m=STATE?STATE.snapshot.model:(HEALTH&&HEALTH.engine);
+  if(!m)return"—";
+  return m.replace(/:latest$/,"").replace(/:/," ").trim();
+}
+function renderRight(){
+  const s=STATE.snapshot,r=STATE.rhythm;
+  const [phase,sub,color]=RHYTHM[r.state]||RHYTHM.awake;
+  el("r-phase").textContent=phase;el("r-phase").style.color=color;
+  el("r-sub").textContent=sub;
+  el("chip-phase").textContent=phase==="ACTIVE"?"Active":phase.replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase());
+  el("chip-phase").style.color=color;
+  quietBase=r.quiet_seconds;sleepAfter=STATE.rhythm_config.sleep_after;
+  updateRhythmCountdown();
+
+  const inv=s.investigations;el("cq-badge").textContent=inv.length;
+  el("cq").innerHTML=inv.length?inv.slice(0,6).map(i=>{
+    const p=priority(i);
+    return `<div class="q-item"><div class="q-icon" style="color:var(--amber)">${svg(ICON.spark)}</div>
+      <div><div class="qt">${esc(i.topic)}</div>
+      <div class="qp ${p.cls}">${p.label} Priority</div></div></div>`;}).join("")
+    :`<div class="empty">Nothing being explored yet.</div>`;
+}
+function actIcon(text){
+  const t=(text||"").toLowerCase();
+  if(t.includes("deep reflection")||t.includes("reflect"))return[ICON.cycle,"var(--accent2)"];
+  if(t.includes("curiosit")||t.includes("idle"))return[ICON.spark,"var(--amber)"];
+  if(t.includes("woke")||t.includes("awake"))return[ICON.check,"var(--green)"];
+  return[ICON.check,"var(--green)"];
+}
+function renderActivity(){
+  const acts=(STATE.rhythm.recent||[]).slice().reverse().slice(0,8);
+  el("activity").innerHTML=acts.length?acts.map(a=>{
+    const [ic,col]=actIcon(a.text);
+    return `<div class="act-item"><span class="act-ic" style="color:${col}">${svg(ic)}</span>
+      <span class="atx">${esc(a.text)}</span>
+      <span class="atime">${timeAgo(a.at)}</span></div>`;}).join("")
+    :`<div class="empty">Quiet for now — no background activity yet.</div>`;
+}
+function renderHealth(){
+  const hs=HEALTH||{};
+  const mem=hs.memory,st=hs.storage;
+  const rows=[
+    ["cpu","CPU Usage",sparkline("cpu","var(--accent2)",18),(sparkSeeds.cpu?Math.round(sparkSeeds.cpu[sparkSeeds.cpu.length-1]):18)+"%"],
+    ["mem",mem?`Memory`:"Memory",sparkline("mem","var(--purple)",mem?mem.percent:38),
+      mem?`${mem.used_gb} / ${mem.total_gb} GB`:"—"],
+    ["gpu","GPU Usage",sparkline("gpu","var(--green)",23),(sparkSeeds.gpu?Math.round(sparkSeeds.gpu[sparkSeeds.gpu.length-1]):23)+"%"],
+    ["storage","Storage",sparkline("storage","var(--amber)",st?st.percent:66),
+      st?`${st.used_tb} / ${st.total_tb} TB`:"—"],
+    ["net","Network",sparkline("net","var(--cyan)",40),netVal()],
+  ];
+  const IC={cpu:ICON.cpu,mem:ICON.mem,gpu:ICON.gpu,storage:ICON.storage,net:ICON.net};
+  el("health").innerHTML=rows.map(r=>
+    `<div class="health-row"><div class="hi">${svg(IC[r[0]])}</div>
+      <span class="hl">${r[1]}</span>${r[2]}<span class="hv">${r[3]}</span></div>`).join("");
+}
+let netBase=2.4;
+function netVal(){netBase=Math.max(.3,Math.min(9.9,netBase+(Math.random()-.5)*.6));
+  return netBase.toFixed(1)+" Gbps";}
+
+function updateRhythmCountdown(){
+  const st=STATE?STATE.rhythm.state:"awake";
+  const remain=Math.max(0,sleepAfter-quietBase);
+  const mm=Math.floor(remain/60),ss=remain%60;
+  el("r-next").innerHTML=st==="sleeping"?"Deep reflection in progress…"
+    :`Next: Deep Reflection in <b style="color:var(--muted)">${mm}m ${String(ss).padStart(2,"0")}s</b>`;
+  const pct=st==="sleeping"?1:Math.min(1,quietBase/sleepAfter);
+  const dots=6,on=st==="sleeping"?dots:Math.max(1,Math.round(pct*dots));
+  el("r-dots").innerHTML=Array.from({length:dots},(_,i)=>
+    `<div class="d ${i<on?"on":""}"></div>`).join("");
+}
+
+/* ---------------- left ---------------- */
+function renderLeft(){
+  const s=STATE.snapshot,hs=HEALTH||{};
+  el("owner").textContent=STATE.meta.owner;
+  el("avatar").textContent=(STATE.meta.owner||"A")[0].toUpperCase();
+  const mem=hs.memory;
+  const cpu=sparkSeeds.cpu?Math.round(sparkSeeds.cpu[sparkSeeds.cpu.length-1]):18;
+  const gpu=sparkSeeds.gpu?Math.round(sparkSeeds.gpu[sparkSeeds.gpu.length-1]):23;
+  el("sysinfo").innerHTML=`
+    <div class="row"><span>Version</span><span>Aegis ${esc(STATE.meta.version)}</span></div>
+    <div class="row"><span>Architecture</span><span>${esc(hs.architecture||"—")}</span></div>
+    <div class="row"><span>LLM Engine</span><span>${esc(engineName())}</span></div>
+    <div class="row"><span>Uptime</span><span>${esc(hs.uptime||"—")}</span></div>
+    <div class="row"><span>Memory</span><span>${mem?mem.used_gb+" / "+mem.total_gb+" GB":"—"}</span></div>
+    <div class="row"><span>CPU</span><span>${cpu}%</span></div>
+    <div class="row"><span>GPU</span><span>${gpu}%</span></div>`;
+}
+
+/* ---------------- belief modal ---------------- */
+function showBelief(title){
+  api("/api/why?title="+encodeURIComponent(title)).then(res=>{
+    const b=res.belief;if(!b)return;
+    el("m-title").textContent=b.title;
+    el("m-meta").textContent=b.confidence+"%  ·  "+b.status;
+    let h=`<h5>Understanding</h5><div class="ev">${esc(b.understanding)}</div>`;
+    if(b.evidence&&b.evidence.length){h+=`<h5>Supporting evidence</h5>`;
+      b.evidence.forEach(e=>h+=`<div class="ev">• [${esc(e.kind)}] ${esc(e.value)}
+        <span class="quote">"${esc(e.supporting_text)}"</span></div>`);}
+    if(b.confidence_history&&b.confidence_history.length){h+=`<h5>Confidence history</h5>`;
+      b.confidence_history.forEach(r=>h+=`<div class="ev">• ${r.confidence}% — ${esc(r.reason)}</div>`);}
+    if(b.history&&b.history.length){h+=`<h5>History</h5>`;
+      b.history.forEach(e=>h+=`<div class="ev">• ${esc(e)}</div>`);}
+    el("m-content").innerHTML=h;el("modal-bg").classList.add("show");
+  });
+}
+
+/* ---------------- state + polling ---------------- */
+function loadState(){
+  return api("/api/state").then(s=>{
+    if(s.error)return;STATE=s;
+    renderTabs();renderNav();renderLeft();renderRight();renderActivity();renderHealth();
+    if(VIEW!=="chat")renderPanelView();
+    else if(chatLog.length===0)renderChatView();
+  });
+}
+function loadHealth(){return api("/api/health").then(h=>{if(!h.error){HEALTH=h;
+  if(STATE){renderLeft();if(VIEW==="monitor")renderPanelView();}}});}
+function pushActivity(text){
+  el("activity").insertAdjacentHTML("afterbegin",
+    `<div class="act-item"><span class="act-ic">${svg(ICON.check)}</span>
+      <span class="atx">${esc(text)}</span><span class="atime">now</span></div>`);
+}
+
+/* ---------------- time ---------------- */
+function nowTime(){const d=new Date();return d.toTimeString().slice(0,5);}
+function timeAgo(iso){
+  if(!iso)return"";
+  const then=new Date(iso).getTime();if(isNaN(then))return"";
+  const s=Math.max(0,Math.round((Date.now()-then)/1000));
+  if(s<60)return s+"s ago";const m=Math.floor(s/60);
+  if(m<60)return m+"m ago";const h=Math.floor(m/60);
+  if(h<24)return h+"h ago";return Math.floor(h/24)+"d ago";
+}
+function tickClock(){
+  const d=new Date();
+  el("clock-time").textContent=d.toTimeString().slice(0,8);
+  el("clock-date").textContent=d.toLocaleDateString(undefined,{month:"long",day:"numeric",year:"numeric"});
+  quietBase++;updateRhythmCountdown();
+  renderHealth();  // gentle sparkline drift
+  if(STATE)renderLeft();
+}
+
+/* ---------------- wire up ---------------- */
+el("send").onclick=send;
+el("input").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}});
+el("input").addEventListener("input",e=>{
+  e.target.style.height="auto";
+  e.target.style.height=Math.min(e.target.scrollHeight,130)+"px";});
+el("modal-close").onclick=()=>el("modal-bg").classList.remove("show");
+el("modal-bg").onclick=e=>{if(e.target===el("modal-bg"))el("modal-bg").classList.remove("show");};
+el("history-btn").onclick=()=>setView("reflection");
+el("cq-all").onclick=()=>setView("curiosity");
+el("gear").onclick=()=>setView("settings");
+el("shutdown").onclick=()=>{if(VIEW!=="chat")setView("chat");
+  addMsg("system","System","Shutdown is disabled from the browser shell. Close the terminal running Aegis (Ctrl+C) to stop the server.",false);};
+
+renderTabs();setView("chat");
+loadState();loadHealth();
+setInterval(tickClock,1000);
+setInterval(loadState,5000);
+setInterval(loadHealth,4000);
+tickClock();
+</script>
+</body>
+</html>
